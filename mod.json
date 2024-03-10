@@ -1,0 +1,17 @@
+{
+  "Name": "Morte Polita",
+  "Author": "Woowz11",
+  "Description": "",
+  "ModVersion": "0.0.0",
+  "GameVersion": "1.27.5",
+  "ThumbnailPath": "Thumbnail.png",
+  "EntryPoint": "mortepolita.MPBase",
+  "Tags": [
+  ],
+  "Scripts": [
+
+  ],
+  "Active": true,
+  "UGCIdentity": null,
+  "CreatorUGCIdentity": null
+}

@@ -2,7 +2,7 @@
   "Name": "Morte Polita",
   "Author": "Woowz11",
   "Description": "",
-  "ModVersion": "0.0.0a",
+  "ModVersion": "0.0.0b",
   "GameVersion": "1.27.5",
   "ThumbnailPath": "Thumbnail.png",
   "EntryPoint": "mortepolita.MPBase",
@@ -10,7 +10,7 @@
   "Scripts": [
     "scripts/base.cs",
     "scripts/codes.cs",
-	"scripts/background.cs"
+    "scripts/background.cs"
   ],
   "Active": true,
   "UGCIdentity": null,

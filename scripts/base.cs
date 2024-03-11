@@ -1,7 +1,7 @@
 /*
 [*==========================================================================================================*]
-[|								              Morte Polita          										|]
-[|								   By Woowz11	License: BY-NC-ND 4.0										|]
+[|                                           Morte Polita                                                   |]
+[|                                 By Woowz11  License: BY-NC-ND 4.0                                        |]
 [*==========================================================================================================*]
 */
 
@@ -37,9 +37,10 @@ namespace mortepolita{
         public static void Main() /*При открытии мира*/
         {
 			MP.LoadResources();
-			ModAPI.Register<MPBG>();
 			GameObject ItemsPosition = new GameObject("Morte-Polita-Items");
+			ModAPI.RegisterCategory("Morte Polita","",ModAPI.LoadSprite("Category.png"));
 			MP.LoadItems();
+			ModAPI.Register<MPBG>();
 		}
 		
 		public static void OnUnload() /*При выгрузке модификации*/

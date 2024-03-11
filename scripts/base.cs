@@ -1,0 +1,50 @@
+/*
+[*==========================================================================================================*]
+[|								              Morte Polita          										|]
+[|								   By Woowz11	License: BY-NC-ND 4.0										|]
+[*==========================================================================================================*]
+*/
+
+#region Using
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.Events;
+using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using Newtonsoft.Json;
+using JetBrains.Annotations;
+using mortepolita;
+#endregion
+
+namespace mortepolita{
+	public class MPBG : MonoBehaviour{
+		
+	}
+
+	public class MPBase{
+		public static void OnLoad() /*При загрузке модификации*/
+		{
+
+		}
+		
+        public static void Main() /*При открытии мира*/
+        {
+			MP.LoadResources();
+			ModAPI.Register<MPBG>();
+			GameObject ItemsPosition = new GameObject("Morte-Polita-Items");
+			MP.LoadItems();
+		}
+		
+		public static void OnUnload() /*При выгрузке модификации*/
+		{
+			
+		}
+	}
+}

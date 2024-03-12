@@ -57,13 +57,14 @@ namespace mortepolita{
 		#endregion
 
 		public static Dictionary<string,Sprite> Sprites = new Dictionary<string,Sprite>();
-
-		public static Sprite LoadSprite(string path){
-			Sprite result = Sprites[path];
-			return result;
-		}
+		public static Dictionary<string,GameObject> SavedObjects = new Dictionary<string,GameObject>();
 
 		public static void LoadResources(){
+			SavedObjects = new Dictionary<string,GameObject>();
+			
+			SavedObjects.Add("FlaskBase",GetGObject(null,"Flask"));
+
+			if(Sprites.Count!=0){return;}
 			string path = PathDataMods.Combine("Morte-Polita");
 			if (!Directory.Exists(path)){
 				path = PathDataSteamMods.Combine(ModID);
@@ -74,7 +75,6 @@ namespace mortepolita{
    				if(Path.GetExtension(file).ToLower() == ".png"){
 					float Size = 1f;
 					if(file.Contains("_col")){
-						Debug.Log("HAS COLLISION");
 						Size = 10f;
 					}
 					Sprites.Add(file.Replace(path+"\\","").Replace(Path.GetExtension(file),""),ModAPI.LoadSprite(file,Size));
@@ -91,15 +91,35 @@ namespace mortepolita{
 			Ingredient
 		}
 
+		public enum Aspects{
+			T_Toxins,
+			H_Hallucinogens,
+			L_Luck,
+			K_Cursed,
+			R_Restorative,
+			P_Fortitude,
+			S_Speed,
+			I_Intelligence,
+			O_Mystery,
+			F_Heat,
+			C_Coldness,
+			E_Electronicity,
+			M_Magnetism,
+			X_Magic,
+			Z_Dexterity,
+			Y_Strength,
+			U_Affordability
+		}
+
 		public static GameObject GetGObject(string setname = null, string name = ""){
 			GameObject result = null;
 			if(name == ""){
 				result = ModAPI.CreatePhysicalObject("New Item",LoadSprite("Test"));
 			}else{
-				result =  GameObject.Instantiate(ModAPI.FindSpawnable(name).Prefab);
+				result = GameObject.Instantiate(ModAPI.FindSpawnable(name).Prefab);
 			}
 			result.SetActive(false);
-			result.transform.SetParent(GameObject.Find("Morte-Polita-Items").transform);
+			result.SetParent(GameObject.Find("Morte-Polita-Items"));
 			result.GetComponent<PhysicalBehaviour>().SpawnSpawnParticles = true;
 			if(setname != null){result.name = setname;}
 			return result;
@@ -111,7 +131,7 @@ namespace mortepolita{
 			if(desc == null){desc = "";}
 			if(icon == null){icon = "Test";}
 			if(obj == null){obj = GetGObject();}
-			SpawnableAsset SA = new SpawnableAsset();
+			SpawnableAsset SA = ScriptableObject.CreateInstance<SpawnableAsset>();
 			SA.Prefab = obj;
 			ModAPI.Register(new Modification(){
 				OriginalItem = SA,
@@ -132,13 +152,21 @@ namespace mortepolita{
 
 		/*########################################################################################################################*/
 
+		public static Sprite LoadSprite(string path){/*Получить спрайт из хранилища*/
+			Sprite result = Sprites[path];
+			return result;
+		}
+		public static Texture2D LoadTexture(string path){/*Получить текстуру из хранилища*/
+			return LoadSprite(path).texture;
+		}
 		public static void ChangeMaterial(this GameObject go, PhysicalProperties material){/*Изменить физические свойства*/
 			go.GetComponent<PhysicalBehaviour>().Properties = material;
 		}
 		public static void ChangeMaterial(this GameObject go, string material){/*Изменить физические свойства*/
 			go.ChangeMaterial(ModAPI.FindPhysicalProperties(material));
 		}
-		public static void ChangeSprite(this GameObject go, Sprite sprite){/*Изменить спрайт*/
+		public static void ChangeSprite(this GameObject go, Sprite sprite, bool removeother = true){/*Изменить спрайт*/
+			if(removeother){go.RemoveRandomTexture();}
 			go.GetComponent<SpriteRenderer>().sprite = sprite;
 		}
 		public static void ChangeSprite(this GameObject go, string sprite){/*Изменить спрайт*/
@@ -154,10 +182,10 @@ namespace mortepolita{
 			go.RemoveCollision();
 			Sprite oldsprite = go.GetComponent<SpriteRenderer>().sprite;
 			if(sprite!=null){
-				go.ChangeSprite(sprite);
+				go.ChangeSprite(sprite,false);
 			}
 			go.FixColliders();
-			go.ChangeSprite(oldsprite);
+			go.ChangeSprite(oldsprite,false);
 		}
 		public static void UpdateCollision(this GameObject go, string sprite){/*Создание коллизии*/
 			go.UpdateCollision(LoadSprite(sprite));
@@ -189,11 +217,17 @@ namespace mortepolita{
 		}
 		public static GameObject Clone(this GameObject go, string name = ""){/*Клонировать объект*/
 			GameObject result = GameObject.Instantiate(go);
+			result.SetParent(GameObject.Find("Morte-Polita-Items"));
 			if(name != ""){result.name = name;}
 			return result;
 		}
 		public static void SetMass(this GameObject go, float mass){/*Изменить массу*/
 			go.GetComponent<Rigidbody2D>().mass = mass;
+		}
+		public static void RemoveRandomTexture(this GameObject go){/*Удалить случайные текстуры*/
+			if(go.HasComponent<RandomSpriteBehaviour>()){
+				GameObject.Destroy(go.GetComponent<RandomSpriteBehaviour>());
+			}
 		}
 		public static void AddRandomTexture(this GameObject go, Sprite sprite){/*Добавить случайную текстуру*/
 			bool First = !go.HasComponent<RandomSpriteBehaviour>();
@@ -205,6 +239,114 @@ namespace mortepolita{
 		}
 		public static void AddRandomTexture(this GameObject go, string sprite){/*Добавить случайную текстуру*/
 			go.AddRandomTexture(LoadSprite(sprite));
+		}
+		public static void AddDestructionInPieces(this GameObject go){/*Добавить разрушение на кусочки*/
+			go.GetOrAddComponent<DestructionPieces>();
+		}
+		public static int MathRandom(int min, int max){/*Возращает случайное число от min до max включительно*/
+			return (int)Math.Floor(UnityEngine.Random.Range((float)min,(float)max));
+		}
+		public static float MathRandom(){/*Возращает случайное дробное число от 0 до 1*/
+			return UnityEngine.Random.Range(0,1);
+		}
+		public static void MakeRemovable(this GameObject go){/*Делает объект удаляемым после очистки карты*/
+			go.layer = LayerMask.NameToLayer("Objects");
+		}
+		public static void CreatePhysicalParticle(Texture2D texture, Vector2 pos, bool hascollision, float power, float size, Color color){/*Создать эффект с физикой*/
+			GameObject particle = new GameObject("MP_Particle");
+			particle.MakeRemovable();
+			ParticleSystem ps = particle.AddComponent<ParticleSystem>();
+			ps.emissionRate = 0;
+			ps.gravityModifier = 1;
+			ps.loop = false;
+			ps.playOnAwake = false;
+			ps.simulationSpace = ParticleSystemSimulationSpace.World;
+			particle.transform.position = pos;
+			ps.startLifetime = 3;
+			ps.startSize = (texture.width/38.888f)*size;
+			ps.startSpeed = power;
+			ps.time = 0.05f;
+			ps.startColor = color;
+			var ps_col = ps.collision;
+			ps_col.bounceMultiplier = 0.6f;
+			ps_col.collidesWith = 2048;
+			ps_col.dampenMultiplier = 0.5f;
+			ps_col.enabled = hascollision;
+			ps_col.maxCollisionShapes = 16;
+			ps_col.mode = ParticleSystemCollisionMode.Collision2D;
+			ps_col.quality = ParticleSystemCollisionQuality.Medium;
+			ps_col.radiusScale = 0.3f;
+			ps_col.type = ParticleSystemCollisionType.World;
+			var ps_em = ps.emission;
+			ps_em.burstCount = 1;
+			ps_em.rateMultiplier = 0;
+			ps_em.rateOverTimeMultiplier = 0;
+			var ps_sh = ps.shape;
+			ps_sh.box = new Vector3(0.07f,1,1);
+			ps_sh.meshScale = 0.07f;
+			ps_sh.rotation = new Vector3(0,0,MathRandom(0,360));
+			ps_sh.scale = new Vector3(0.07f,1,1);
+			ps_sh.shapeType = ParticleSystemShapeType.SingleSidedEdge;
+			ps.startRotation = MathRad(MathRandom(0,360));
+			ps.maxParticles = 1;
+			ParticleSystemRenderer psr = particle.GetComponent<ParticleSystemRenderer>();
+			Material mat = ModAPI.FindMaterial("Sprites-Default");
+			mat.mainTexture = texture;
+			psr.material = mat;
+
+			ps.Play();
+			GameObject.Destroy(particle,10);
+		}
+		public static void CreatePhysicalParticle(string texture, Vector2 pos, bool hascollision, float power, float size, Color color){/*Создать эффект с физикой*/
+			CreatePhysicalParticle(LoadTexture(texture),pos,hascollision,power,size,color);
+		}
+		public static void CreatePhysicalParticle(string texture, Vector2 pos, bool hascollision = false, float power = 0, float size = 1){/*Создать эффект с физикой*/
+			CreatePhysicalParticle(LoadTexture(texture),pos,hascollision,power,size,Color.white);
+		}
+		public static float MathRad(int deg){/*Превращает градусы в радианы*/
+			return (float)((Math.PI/180)*deg);
+		}
+		public static T GetRandom<T>(this List<T> list){/*Получить случайный элемент из списка*/
+			return list[MP.MathRandom(0,list.Count-1)];
+		}
+		public static void AddAspects(this GameObject go, List<Aspects> aspects){/*Добавляет аспекты предмету*/
+			Ingredient ing = go.GetOrAddComponent<Ingredient>();
+			ing.Aspects = aspects;
+		}
+		public static void SetLayer(this GameObject go, string name = "", int order = 1){/*Изменить слой объекта*/
+			if(name!=""){go.GetComponent<SpriteRenderer>().sortingLayerName = name;}
+			go.GetComponent<SpriteRenderer>().sortingOrder = order;
+		}
+		public static T CopyComponent<T>(this T original, GameObject destination) where T : Component/*Клонировать компонент в другой объект*/
+		{
+			System.Type type = original.GetType();
+			Component copy = destination.AddComponent(type);
+			System.Reflection.FieldInfo[] fields = type.GetFields();
+			foreach (System.Reflection.FieldInfo field in fields)
+			{
+				field.SetValue(copy, field.GetValue(original));
+			}
+			return copy as T;
+		}
+		public static GameObject GetChild(this GameObject go, string name){/*Получить чилдрен объект из объекта по имени*/
+			GameObject result = go.transform.Find(name).gameObject;
+			if(result==null){Debug.LogError("Не найден чилдрен объект ["+name+"] в объекте ["+go.name+"]!");}
+			return result;
+		}
+		public static void SetParent(this GameObject go, GameObject parent){/*Установить родителя*/
+			go.transform.SetParent(parent.transform);
+		}
+		public static void MakeItFlask(this GameObject go, Vector2 liquidsize, bool BottomLiquid = false){/*Добавляет хранилище для жидкости*/
+			if(!go.HasComponent<FlaskBehaviour>()){
+				GameObject flaskbase = SavedObjects["FlaskBase"];
+				GameObject liquid = GameObject.Instantiate(flaskbase.GetChild("liquid"));
+				liquid.SetParent(go);
+				FlaskBehaviour fb = flaskbase.GetComponent<FlaskBehaviour>().CopyComponent<FlaskBehaviour>(go);
+				LiquidContainerController lcc = liquid.GetComponent<LiquidContainerController>();
+				fb.LiquidContainer = lcc;
+				if(BottomLiquid){liquid.SetLayer("",-1);}
+				liquid.transform.localScale = new Vector3(liquidsize.x,liquidsize.y,0);
+			}
 		}
 
 		/*########################################################################################################################*/
@@ -224,12 +366,51 @@ namespace mortepolita{
 			ClayTablet.AddHoldingPosition(new Vector2(0,0.1f));
 			AddItem("Empty Clay Tablet","",null,ItemType.ClayTablet,ClayTablet);
 
+			GameObject Potion = GetGObject("Potion Jar");
+			Potion.AddDestructionInPieces();
+			Potion.ChangeMaterial("Glass");
+			Potion.ChangeSprite("PotionJar");
+			Potion.UpdateCollision("PotionJar_col");
+			Potion.AddHoldingPosition(new Vector2(0,0.05f));
+			Potion.SetMass(0.1f);
+			Potion.MakeItFlask(new Vector2(0.2f,0.429f),true);
+			AddItem("Potion Jar","",null,ItemType.Item,Potion);
+
+			GameObject Aspectovator = GetGObject("Aspectovator");
+			Aspectovator.ChangeMaterial("Metal");
+			Aspectovator.ChangeSprite("Aspectovator");
+			Aspectovator.UpdateCollision("Aspectovator_col");
+			Aspectovator.AddHoldingPosition(new Vector2(-0.3f,0));
+			Aspectovator.SetMass(0.3f);
+			AddItem("Aspectovator","",null,ItemType.Item,Aspectovator);
+
+			GameObject Cauldron = GetGObject("Cauldron");
+			Cauldron.ChangeMaterial("Metal");
+			Cauldron.ChangeSprite("Cauldron");
+			Cauldron.UpdateCollision("Cauldron_col");
+			Cauldron.SetMass(10f);
+			Cauldron.SetLayer("Foreground",100);
+			AddItem("Cauldron","",null,ItemType.Item,Cauldron);
+
+			GameObject Bark = GetGObject("Acacia Bark");
+			Bark.ChangeMaterial("Wood");
+			Bark.ChangeSprite("AcaciaBark");
+			Bark.UpdateCollision("AcaciaBark_col");
+			Bark.AddHoldingPosition(Vector2.zero);
+			Bark.SetMass(0.3f);
+			Bark.AddAspects(new List<Aspects>{Aspects.P_Fortitude,Aspects.I_Intelligence,Aspects.F_Heat});
+			AddItem("Acacia Bark","",null,ItemType.Ingredient,Bark);
+
 			GameObject Flower = GetGObject("Dandelion");
+			Flower.AddDestructionInPieces();
 			Flower.ChangeMaterial("Soft");
 			Flower.ChangeSprite("Dandelion");
+			Flower.AddRandomTexture("Dandelion1");
+			Flower.AddRandomTexture("Dandelion2");
 			Flower.UpdateCollision("Dandelion_col");
 			Flower.AddHoldingPosition(Vector2.zero);
 			Flower.SetMass(0.1f);
+			Flower.AddAspects(new List<Aspects>{Aspects.Y_Strength,Aspects.S_Speed,Aspects.K_Cursed});
 			AddItem("Dandelion","",null,ItemType.Ingredient,Flower);
 
 			GameObject Lupinus = Flower.Clone("Lupinus");
@@ -237,19 +418,47 @@ namespace mortepolita{
 			Lupinus.UpdateCollision("Lupinus_col");
 			Lupinus.RemoveHoldingPosition();
 			Lupinus.AddHoldingPosition(new Vector2(0,-0.4f));
+			Lupinus.AddAspects(new List<Aspects>{Aspects.M_Magnetism,Aspects.X_Magic});
 			AddItem("Lupinus","",null,ItemType.Ingredient,Lupinus);
 
 			GameObject FlowerPassifloraEdulis = Flower.Clone("Flower Passiflora Edulis");
 			FlowerPassifloraEdulis.ChangeSprite("FlowerPassifloraEdulis");
 			FlowerPassifloraEdulis.UpdateCollision("FlowerPassifloraEdulis_col");
+			FlowerPassifloraEdulis.AddAspects(new List<Aspects>{Aspects.C_Coldness,Aspects.S_Speed,Aspects.P_Fortitude,Aspects.Z_Dexterity});
 			AddItem("Flower Passiflora Edulis","",null,ItemType.Ingredient,FlowerPassifloraEdulis);
 
+			GameObject Trifolium = Flower.Clone("Trifolium");
+			Trifolium.ChangeSprite("Trifolium");
+			Trifolium.UpdateCollision("Trifolium_col");
+			Trifolium.AddAspects(new List<Aspects>{Aspects.L_Luck});
+			AddItem("Trifolium","",null,ItemType.Ingredient,Trifolium);
+
+			GameObject EleutherococcusSenticosus = Flower.Clone("Eleutherococcus Senticosus");
+			EleutherococcusSenticosus.ChangeSprite("EleutherococcusSenticosus");
+			EleutherococcusSenticosus.UpdateCollision("EleutherococcusSenticosus_col");
+			EleutherococcusSenticosus.AddAspects(new List<Aspects>{Aspects.Y_Strength,Aspects.O_Mystery});
+			AddItem("Eleutherococcus Senticosus","",null,ItemType.Ingredient,EleutherococcusSenticosus);
+
+			GameObject TribulusTerrestris = Flower.Clone("Tribulus Terrestris");
+			TribulusTerrestris.ChangeSprite("TribulusTerrestris");
+			TribulusTerrestris.UpdateCollision("TribulusTerrestris_col");
+			TribulusTerrestris.AddAspects(new List<Aspects>{Aspects.Y_Strength,Aspects.P_Fortitude,Aspects.P_Fortitude});
+			AddItem("Tribulus Terrestris","",null,ItemType.Ingredient,TribulusTerrestris);
+
+			GameObject PanaxRoot = Flower.Clone("Panax Root");
+			PanaxRoot.ChangeSprite("PanaxRoot");
+			PanaxRoot.UpdateCollision("PanaxRoot_col");
+			PanaxRoot.AddAspects(new List<Aspects>{Aspects.I_Intelligence});
+			AddItem("Panax Root","",null,ItemType.Ingredient,PanaxRoot);
+
 			GameObject Mushroom = GetGObject("Amanita");
+			Mushroom.AddDestructionInPieces();
 			Mushroom.ChangeMaterial("Soft");
 			Mushroom.ChangeSprite("Amanita");
 			Mushroom.UpdateCollision("Amanita_col");
 			Mushroom.AddHoldingPosition(new Vector2(0,-0.1f));
 			Mushroom.SetMass(0.1f);
+			Mushroom.AddAspects(new List<Aspects>{Aspects.T_Toxins,Aspects.H_Hallucinogens});
 			AddItem("Amanita","",null,ItemType.Ingredient,Mushroom);
 
 			GameObject HydnellumPeckii = Mushroom.Clone("Hydnellum Peckii");
@@ -257,8 +466,59 @@ namespace mortepolita{
 			HydnellumPeckii.UpdateCollision("HydnellumPeckii_col");
 			HydnellumPeckii.RemoveHoldingPosition();
 			HydnellumPeckii.AddHoldingPosition(Vector2.zero);
+			HydnellumPeckii.AddAspects(new List<Aspects>{Aspects.T_Toxins,Aspects.T_Toxins,Aspects.K_Cursed});
 			AddItem("Hydnellum Peckii","",null,ItemType.Ingredient,HydnellumPeckii);
+
+			GameObject GanodermaLucidum = Mushroom.Clone("Ganoderma Lucidum");
+			GanodermaLucidum.ChangeSprite("GanodermaLucidum");
+			GanodermaLucidum.UpdateCollision("GanodermaLucidum_col");
+			GanodermaLucidum.RemoveHoldingPosition();
+			GanodermaLucidum.AddHoldingPosition(Vector2.zero);
+			GanodermaLucidum.AddAspects(new List<Aspects>{Aspects.F_Heat,Aspects.F_Heat,Aspects.R_Restorative});
+			AddItem("Ganoderma Lucidum","",null,ItemType.Ingredient,GanodermaLucidum);
+
+			GameObject Cordyceps = Mushroom.Clone("Cordyceps");
+			Cordyceps.ChangeSprite("Cordyceps");
+			Cordyceps.UpdateCollision("Cordyceps_col");
+			Cordyceps.RemoveHoldingPosition();
+			Cordyceps.AddHoldingPosition(Vector2.zero);
+			Cordyceps.AddAspects(new List<Aspects>{Aspects.I_Intelligence,Aspects.T_Toxins,Aspects.H_Hallucinogens,Aspects.Z_Dexterity});
+			AddItem("Cordyceps","",null,ItemType.Ingredient,Cordyceps);
 		}
 
+	}
+
+	public class Ingredient : MonoBehaviour{/*Скрипт ингридиента*/
+		public List<MP.Aspects> Aspects = new List<MP.Aspects>();
+	}
+	
+	public class DestructionPieces : MonoBehaviour{/*Скрипт на разрушение объекта при выстрелах и сожжении*/
+		PhysicalBehaviour pb;
+		public void Start(){
+			pb = base.gameObject.GetComponent<PhysicalBehaviour>();
+		}
+		public void Destruction(){
+			Texture2D texture = base.gameObject.GetComponent<SpriteRenderer>().sprite.texture;
+			List<Color> colors = new List<Color>();
+			foreach(Color pixel in texture.GetPixels(0)){
+				if(pixel.a>0){colors.Add(pixel);}
+			}
+			int rand = MP.MathRandom(15,30);
+			for(int i = 0; i<rand; i++){
+				MP.CreatePhysicalParticle("Pixel",base.transform.position,true,3*base.transform.localScale.y,base.transform.localScale.y,colors.GetRandom<Color>());
+			}
+			GameObject.Destroy(base.gameObject);
+		}
+		public void Shot(Shot shot){
+			Destruction();
+		}
+		public void OnFragmentHit(float force){
+			Destruction();
+		}
+		public void FixedUpdate() {
+			if(pb.BurnProgress > 0.5f){
+				Destruction();
+			}
+		}
 	}
 }

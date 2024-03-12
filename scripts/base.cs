@@ -36,9 +36,9 @@ namespace mortepolita{
 		
         public static void Main() /*При открытии мира*/
         {
-			MP.LoadResources();
 			GameObject ItemsPosition = new GameObject("Morte-Polita-Items");
 			ModAPI.RegisterCategory("Morte Polita","",ModAPI.LoadSprite("Category.png"));
+			MP.LoadResources();
 			MP.LoadItems();
 			ModAPI.Register<MPBG>();
 		}

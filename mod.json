@@ -2,7 +2,7 @@
   "Name": "Morte Polita",
   "Author": "Woowz11",
   "Description": "",
-  "ModVersion": "0.0.0b",
+  "ModVersion": "0.0.0c",
   "GameVersion": "1.27.5",
   "ThumbnailPath": "Thumbnail.png",
   "EntryPoint": "mortepolita.MPBase",

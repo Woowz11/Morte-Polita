@@ -12,7 +12,7 @@
     "scripts/codes.cs",
     "scripts/background.cs"
   ],
-  "Active": true,
+  "Active": false,
   "UGCIdentity": null,
   "CreatorUGCIdentity": null
 }
